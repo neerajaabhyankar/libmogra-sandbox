@@ -180,6 +180,52 @@ labelled data (43 notated recordings); the backbones add nothing a spectrogram d
 - *voicing recall* = share of note frames output as voiced;
 - *false voicing* = share of "silent" frames output as voiced.
 
+## Comparison viewer (2026-12-23)
+
+**Goal.** Hear one audio while a cursor moves over Melodia's track and every off-the-shelf model's
+output. Off-the-shelf only: no adaptation heads, no students.
+
+```bash
+cd ../pakad-matcher && poetry run python -m transcribers.viewer     # http://localhost:8766
+```
+
+**What it shows.** 20 notated chunks of 15-20 s (`pakad-matcher/config.VIEWER_CHUNKS`; training split
+only; 12 voice, 8 instrumental; some picked for Neeraja's comments, e.g. harmonium over the voice). Six
+lanes, y-axis in swars from Sa, Melodia in grey behind each:
+
+| lane | raw output | drawn as |
+|---|---|---|
+| Neeraja's notation | swars with per-note times | boxes; dashed where the pitch track disagrees |
+| Melodia | one continuous pitch track | line |
+| CREPE | one continuous pitch track + confidence | line, paler where less confident |
+| Basic Pitch | polyphonic pitch-salience map, no instrument labels; note events with bends | faint map + our lead path as a line; its own notes behind a toggle |
+| YourMT3+, YMT3+ | note events per instrument, whole semitones, no bends | boxes coloured by instrument, tabla as ticks; a toggle per instrument; outlined = taken as the lead |
+
+**Code** (in `../pakad-matcher/transcribers/`, since it needs the notation and Melodia's track):
+`viewer_export.py` (raw outputs -> `pakad-matcher/cache/viewer/`, not committed; skips what exists),
+`viewer.py` (read-only server on annotate_app's handler), `viewer.html`.
+
+**Done**
+- ✅ Chunks picked, in config
+- ✅ Raw outputs exported for all four models (YourMT3+ 15 min, YMT3+ 6 min, CREPE 5 min, Basic Pitch < 1 min)
+- ✅ Page and server; `viewer_standalone.html`, one 27 MB file with the audio inside (not committed: keep a
+  copy). How to open, use and rebuild: `../pakad-matcher/transcribers/VIEWER.md`
+- ✅ Checked: exported leads match the October cache (same voicing, <= 0.3 c on every clip;
+  CREPE 4 c on the one clip it had);
+  cursor within 40 ms of the audio; loop, seek, speed, clip links
+
+**Found on the way** (observations on 20 clips, not a score)
+- **Melodia jumps an octave up in places.** Durga_madhya_68 (Bhimsen Joshi): on about 75% of the
+  frames where both are voiced, CREPE and Basic Pitch each sit an octave below it, where the notation
+  is too. AheerBhairav_madhya_65 (sitar): the same on over a third of frames.
+- 🟨 **`probe.octave_shift()` is wrong for some chunks.** It sets one octave per recording from Melodia
+  alone. Letting Melodia, CREPE and Basic Pitch vote per chunk (what the viewer does) changes 2 of 20:
+  AheerBhairav_madhya_65 and Bageshree_alap_00. So some adaptation labels were an octave off, and
+  *pitch accuracy* above is somewhat unreliable, probably in Melodia's favour; *pitch-class accuracy*
+  forgives octaves and still puts Melodia first. Not re-run.
+- The harmonium has no fixed label: YourMT3+ calls it piano or organ in some clips, strings in others.
+- YourMT3 worker ran out of GPU memory after ~10 clips; it now frees memory after each request.
+
 ## Steps
 
 - ✅ Folder, `CLAUDE.md`, this plan, model survey (2026-10-07)

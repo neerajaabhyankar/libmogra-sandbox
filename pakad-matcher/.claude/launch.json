@@ -6,6 +6,12 @@
       "runtimeExecutable": "poetry",
       "runtimeArgs": ["run", "python", "annotate_app.py"],
       "port": 8765
+    },
+    {
+      "name": "transcriber-viewer",
+      "runtimeExecutable": "poetry",
+      "runtimeArgs": ["run", "python", "-m", "transcribers.viewer"],
+      "port": 8766
     }
   ]
 }

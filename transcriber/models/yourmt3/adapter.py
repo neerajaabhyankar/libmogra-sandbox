@@ -38,6 +38,14 @@ def _worker(checkpoint):
     return _WORKERS[checkpoint]
 
 
+def stop_workers():
+    """End every running worker: each holds its model in memory until then."""
+    while _WORKERS:
+        w = _WORKERS.popitem()[1]
+        w.terminate()
+        w.wait()
+
+
 def _ask(cmd, audio, checkpoint):
     w = _worker(checkpoint)
     x = np.ascontiguousarray(audio, np.float32)

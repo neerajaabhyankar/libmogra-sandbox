@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "transcriber-viewer",
+      "runtimeExecutable": "sh",
+      "runtimeArgs": ["-c", "cd ../pakad-matcher && exec poetry run python -m transcribers.viewer"],
+      "port": 8766
+    }
+  ]
+}

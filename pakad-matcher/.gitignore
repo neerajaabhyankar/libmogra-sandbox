@@ -9,3 +9,6 @@ results/s1/audio/
 # regenerable figures and dumps; the annotation records above are what matter
 results/s1/plots/
 results/s2/*/scores.csv
+
+# transcribers.viewer --save: a page with the clips' audio inside
+transcribers/viewer_standalone.html

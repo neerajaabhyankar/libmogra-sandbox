@@ -255,3 +255,19 @@ INSIGHT_DETECT = dict(        # insights/detect.py: learned nyas / direction det
 INSIGHT_DETECT.update(        # notation as proxy direction labels (detect.notation_items)
     proxy_min=4, proxy_one_way=0.85, proxy_both=(0.25, 0.75),
 )
+
+# ---- comparison viewer (transcribers/viewer.py): notated training chunks, one per lead and lay
+# mix; several picked for Neeraja's comments (harmonium over the voice, many strings).
+VIEWER_PORT = 8766
+VIEWER_CHUNKS = {             # chunk: what leads (from the recording's title)
+    "AheerBhairav_madhya_65": "sitar",       "Bageshree_alap_00": "slide guitar",
+    "Bageshree_madhya_79": "flute",          "Bhairav_madhya_75": "voice",
+    "Bheempalasi_alap_22": "voice",          "Bhoopali_madhya_81": "sitar, violin, flute",
+    "Charukeshi_taan_51": "voice",           "Charukeshi_alap_52": "sitar",
+    "DarbariKanada_alap_04": "flute",        "Durga_madhya_68": "voice",
+    "Hindol_madhya_56": "voice",             "Jog_alap_41": "voice",
+    "Kalawati_taan_46": "voice",             "Malhar_alap_08": "voice",
+    "Malkauns_taan_36": "voice",             "PuriyaDhanashri_alap_14": "voice",
+    "Shree_madhya_84": "sarod",              "Shree_taan_24": "flute",
+    "Yaman_taan_26": "voice",                "Yaman_alap_27": "voice",
+}

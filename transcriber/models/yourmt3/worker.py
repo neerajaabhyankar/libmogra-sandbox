@@ -10,6 +10,7 @@ adapter.py; `python -m transcriber.models.yourmt3.worker <checkpoint key>` (a ke
 config.YOURMT3["checkpoints"]) with the vendor dir as working dir.
 """
 
+import gc
 import importlib.machinery
 import json
 import sys
@@ -82,6 +83,9 @@ def main():
             ns = notes(m, audio)
             out.write(json.dumps([[n.is_drum, n.program, n.onset, n.offset, n.pitch] for n in ns]) + "\n")
         out.flush()
+        gc.collect()
+        if C.DEVICE == "mps":
+            torch.mps.empty_cache()             # decoder caches otherwise pile up across requests
 
 
 if __name__ == "__main__":

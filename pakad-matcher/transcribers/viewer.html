@@ -1,0 +1,319 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>transcribers compared</title>
+<style>
+  :root {
+    --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --grid: #e6e5e0;
+    --lead: #257de0; --keys: #f47230; --other: #00b894; --ref: #b3b0a7;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--ink);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  header { padding: 12px 20px 9px; border-bottom: 1px solid var(--grid); }
+  h1 { margin: 0; font-size: 15px; }
+  .sub { color: var(--ink2); font-size: 12.5px; }
+  main { display: grid; grid-template-columns: 200px minmax(0, 1fr); }
+  nav { border-right: 1px solid var(--grid); padding: 6px 0; }
+  nav button { display: block; width: 100%; text-align: left; border: 0; background: none;
+               padding: 5px 13px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer; }
+  nav button span { color: var(--ink2); font-size: 12px; }
+  nav button.on { background: #eef4fc; box-shadow: inset 3px 0 0 var(--lead); }
+  section { padding: 10px 20px 30px; min-width: 0; }
+  #bar { position: sticky; top: 0; z-index: 3; background: var(--surface); padding: 6px 0;
+         display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .btn { border: 1px solid var(--grid); background: #fff; border-radius: 7px; padding: 6px 12px;
+         font: inherit; cursor: pointer; }
+  .btn.p { border-color: var(--lead); color: #1b5fae; }
+  kbd { font: 11px ui-monospace, monospace; background: #f1f0ec; border-radius: 4px; padding: 1px 5px; }
+  .key { display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; }
+  .key i { width: 16px; height: 8px; border-radius: 2px; display: inline-block; }
+  #lanes { position: relative; }
+  .lane { display: grid; grid-template-columns: 165px minmax(0, 1fr); border-top: 1px solid var(--grid); }
+  .lane .info { padding: 8px 10px 6px 0; font-size: 12px; color: var(--ink2); }
+  .lane .info b { display: block; font-size: 13.5px; color: var(--ink); }
+  .lane .now { font: 600 15px ui-monospace, monospace; color: var(--ink); min-height: 23px; }
+  .chip { border: 1px solid var(--grid); border-radius: 10px; background: #fff; font: inherit; font-size: 11px;
+          padding: 0 7px; margin: 2px 3px 0 0; cursor: pointer; color: var(--ink); }
+  .chip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 4px; }
+  .chip.off { opacity: .4; text-decoration: line-through; }
+  canvas { width: 100%; display: block; cursor: crosshair; touch-action: none; }
+  #cursor, #sel { position: absolute; top: 0; bottom: 0; left: 0; pointer-events: none; }
+  #cursor { width: 1.5px; background: var(--ink); }
+  #sel { background: rgba(37, 125, 224, .10); display: none; }
+  #tip { position: fixed; pointer-events: none; display: none; background: #fff; border: 1px solid var(--grid);
+         border-radius: 6px; padding: 3px 8px; font-size: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.10); z-index: 4; }
+</style>
+
+<header><h1 id="title">loading…</h1><div class="sub" id="subtitle"></div></header>
+<main>
+  <nav id="nav"></nav>
+  <section>
+    <div id="bar">
+      <button class="btn p" id="play">play <kbd>space</kbd></button>
+      <button class="btn" id="rate">1× <kbd>[</kbd></button>
+      <button class="btn" id="wide">range: lead <kbd>w</kbd></button>
+      <span class="sub" id="where"></span>
+    </div>
+    <div class="sub" style="margin-bottom:8px">
+      <span class="key"><i style="background:var(--ref);height:3px"></i>Melodia, for reference</span>
+      <span class="key"><i style="background:var(--lead);height:3px"></i>the model's lead / singing voice</span>
+      <span class="key"><i style="background:var(--keys)"></i>piano, organ (sometimes the harmonium)</span>
+      <span class="key"><i style="background:var(--other)"></i>other instruments</span>
+      <span class="key"><i style="border:1.5px solid var(--ink)"></i>notes our adapter took as the lead</span>
+      <br>Click to seek · drag to loop a stretch · <kbd>esc</kbd> clears it · <kbd>←</kbd> <kbd>→</kbd> change clip
+    </div>
+    <div id="lanes"><div id="rows"></div><div id="sel"></div><div id="cursor"></div></div>
+  </section>
+</main>
+<div id="tip"></div>
+<audio id="au"></audio>
+
+<script>
+const BUNDLE = null;            // viewer.py --save puts the clips and audio here; null = ask the server
+const $ = s => document.querySelector(s);
+const NAMES = ["S","r","R","g","G","m","M","P","d","D","n","N"];
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const COL = { lead: css("--lead"), keys: css("--keys"), other: css("--other"), ref: css("--ref"), ink: css("--ink") };
+const PAD = { l: 34, r: 8, t: 6, b: 6 }, AXIS_H = 20, JUMP = 6,   // JUMP: semitones that break a line
+      HEAT_FLOOR = 40;                                            // of 255: hides the map's constant haze
+const LANES = [
+  { id: "notation", name: "Neeraja's notation", what: "notes heard, placed in time; dashed = pitch track disagrees", h: 130 },
+  { id: "melodia", name: "Melodia", what: "one continuous pitch track (the baseline)", h: 150 },
+  { id: "crepe", name: "CREPE", what: "one continuous pitch track; paler = less confident", h: 150 },
+  { id: "basic_pitch", name: "Basic Pitch", what: "map of every pitch sounding, no instrument names; line = the lead we picked", h: 170 },
+  { id: "yourmt3", name: "YourMT3+", what: "whole-semitone notes per instrument", h: 170 },
+  { id: "ymt3plus", name: "YMT3+", what: "same format; stands in for MT3", h: 170 },
+];
+const au = $("#au");
+let list = [], data = null, range = [0, 1], wide = false, rate = 1, sel = null, drag = null, ticket = 0;
+const hidden = { basic_pitch: new Set(["Note"]), yourmt3: new Set(), ymt3plus: new Set() };   // chips switched off
+
+const tok = v => { v = Math.round(v); const o = Math.floor(v / 12);
+                   return (o > 0 ? "`".repeat(o) : ",".repeat(-o)) + NAMES[((v % 12) + 12) % 12]; };
+const group = inst => inst === "Singing voice" ? "lead" : ["Piano", "Organ"].includes(inst) ? "keys" : "other";
+const rel = m => m === null ? null : m - data.sa_midi;             // MIDI -> semitones from Sa
+const model = id => data.models[id];
+const track = id => id === "melodia" ? data.melodia : model(id) && model(id).lead;
+
+// ---------- clips
+async function boot() {
+  list = BUNDLE ? BUNDLE.clips : await (await fetch("/api/clips")).json();
+  await open(list.some(c => c.id === location.hash.slice(1)) ? location.hash.slice(1) : list[0].id);
+  requestAnimationFrame(tick);
+}
+async function open(id) {
+  const mine = ++ticket, d = BUNDLE ? BUNDLE.data[id] : await (await fetch("/api/clip/" + id)).json();
+  if (mine !== ticket) return;                                     // a later click won
+  data = d; location.hash = id; sel = null;
+  au.src = BUNDLE ? bundled(id) : `/chunkaudio/${id}.wav`;
+  $("#title").textContent = `${d.raag} · ${d.kind} · ${d.lead}`;
+  $("#subtitle").textContent = `${d.video} · from ${Math.floor(d.t0 / 60)}:${String(Math.floor(d.t0 % 60)).padStart(2, "0")}`
+    + ` · Sa = ${d.tonic_hz.toFixed(1)} Hz` + (d.octave_shift ? ` · notation raised ${d.octave_shift} octave(s) to the lead's register` : "")
+    + (d.comment ? ` · Neeraja: “${d.comment}”` : "");
+  $("#nav").replaceChildren(...list.map(c => {
+    const b = document.createElement("button"), s = document.createElement("span");
+    s.textContent = `${c.kind} · ${c.lead}`; b.append(c.raag + " ", s);
+    b.className = c.id === id ? "on" : ""; b.onclick = () => open(c.id); return b;
+  }));
+  build();
+}
+
+const urls = {};
+function bundled(id) {                              // a blob, so that seeking works everywhere
+  return urls[id] ??= URL.createObjectURL(new Blob([Uint8Array.from(atob(BUNDLE.audio[id]), c => c.charCodeAt(0))], { type: "audio/flac" }));
+}
+
+// ---------- lanes
+function build() {
+  $("#rows").replaceChildren(...LANES.map((L, i) => {
+    const row = document.createElement("div"); row.className = "lane"; row.id = "lane-" + L.id;
+    row.innerHTML = `<div class="info"><b>${L.name}</b>${L.what}<div class="now"></div><div class="chips"></div></div><canvas></canvas>`;
+    row.querySelector("canvas").style.height = L.h + (i === LANES.length - 1 ? AXIS_H : 0) + "px";
+    chips(L.id, row.querySelector(".chips"));
+    return row;
+  }));
+  setRange(); drawAll();
+}
+function chips(id, box) {
+  const m = model(id); if (!m || !m.notes) return;
+  const n = {}; m.notes.forEach(x => n[x[0]] = (n[x[0]] || 0) + 1);
+  if (m.drums && m.drums.length) n["Drums"] = m.drums.length;
+  box.replaceChildren(...Object.entries(n).sort((a, b) => b[1] - a[1]).map(([k, v]) => {
+    const b = document.createElement("button"), dot = document.createElement("i");
+    b.className = "chip" + (hidden[id].has(k) ? " off" : "");
+    dot.style.background = k === "Drums" ? COL.ref : COL[group(k)];
+    b.append(dot, `${k === "Note" ? "its own notes" : k} ${v}`);
+    b.onclick = () => { hidden[id].has(k) ? hidden[id].delete(k) : hidden[id].add(k); b.classList.toggle("off"); drawLane(id); };
+    return b;
+  }));
+}
+function setRange() {
+  const mid = id => { const v = (track(id) ? track(id).midi : []).filter(x => x !== null).map(rel).sort((a, b) => a - b);
+                      return v.length > 20 ? [v[Math.floor(.08 * v.length)], v[Math.floor(.92 * v.length)]] : []; };
+  const v = [...data.notation.map(x => x[3]), ...["melodia", "crepe", "basic_pitch"].flatMap(mid)];
+  const lo = v.length ? Math.min(...v) : 0, hi = v.length ? Math.max(...v) : 12;
+  range = wide ? [Math.min(lo, -24) - 1, Math.max(hi, 36) + 1] : [lo - 2.5, hi + 2.5];
+}
+const X = (t, w) => PAD.l + t / data.seconds * (w - PAD.l - PAD.r);
+const Y = (v, h) => PAD.t + (range[1] - v) / (range[1] - range[0]) * (h - PAD.t - PAD.b);
+
+function drawAll() { LANES.forEach(L => drawLane(L.id)); }
+function drawLane(id) {
+  const i = LANES.findIndex(L => L.id === id), h = LANES[i].h, c = $(`#lane-${id} canvas`);
+  const dpr = devicePixelRatio || 1, w = c.clientWidth, H = c.clientHeight, g = c.getContext("2d");
+  c.width = w * dpr; c.height = H * dpr; g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.save(); g.beginPath(); g.rect(PAD.l, 0, w - PAD.l - PAD.r, h); g.clip();
+  if (id === "basic_pitch" && model(id)) heat(g, model(id).salience, w, h);
+  g.restore();
+  grid(g, w, h);
+  g.save(); g.beginPath(); g.rect(PAD.l, 0, w - PAD.l - PAD.r, h); g.clip();
+  if (id !== "melodia") line(g, data.melodia, w, h, COL.ref, 1.2);
+  if (id === "notation") notation(g, w, h);
+  else if (id === "melodia") line(g, data.melodia, w, h, COL.lead, 1.8);
+  else if (!model(id)) { g.fillStyle = "#8a8880"; g.textAlign = "left"; g.fillText("no output yet: run python -m transcribers.viewer_export", PAD.l + 10, 20); }
+  else {
+    if (model(id).notes) boxes(g, id, w, h);
+    if (id === "crepe" || id === "basic_pitch") line(g, track(id), w, h, COL.lead, 1.8, id === "crepe");
+  }
+  g.restore();
+  if (H > h) {
+    g.fillStyle = "#6f6d66"; g.font = "10.5px -apple-system, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+    for (let s = 0; s <= data.seconds + .01; s += 5) g.fillText(s + "s", X(s, w), h + 9);
+  }
+}
+function grid(g, w, h) {
+  g.font = "10.5px -apple-system, sans-serif"; g.textAlign = "right"; g.textBaseline = "middle";
+  const px = (h - PAD.t - PAD.b) / (range[1] - range[0]); let last = 1e9;
+  for (let v = Math.ceil(range[0]); v <= range[1]; v++) {
+    const sw = ((v % 12) + 12) % 12; if (!data.scale.includes(sw)) continue;
+    const y = Y(v, h);
+    g.strokeStyle = sw === 0 ? "#a9a69c" : "rgba(120,117,105,.20)"; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(PAD.l, y); g.lineTo(w - PAD.r, y); g.stroke();
+    const toSa = Math.min(sw, 12 - sw) * px;                         // Sa's label always wins
+    if (sw === 0 || (toSa >= 10 && last - y >= 10)) { g.fillStyle = sw === 0 ? COL.ink : "#8a8880"; g.fillText(tok(v), PAD.l - 5, y); last = y; }
+  }
+}
+function line(g, tr, w, h, color, width, fade) {
+  if (!tr) return;
+  g.strokeStyle = color; g.lineWidth = width; g.lineJoin = "round";
+  let prev = null;                                                // fade: stroke per frame, else one path
+  if (!fade) g.beginPath();
+  tr.midi.forEach((m, i) => {
+    if (m === null) { prev = null; return; }
+    const v = rel(m), x = X(i * tr.hop, w), y = Y(v, h);
+    const join = prev && Math.abs(v - prev[2]) < JUMP;
+    if (fade) {
+      if (join) { g.globalAlpha = Math.max(.2, Math.min(1, (tr.conf[i] - .3) / .5));
+                  g.beginPath(); g.moveTo(prev[0], prev[1]); g.lineTo(x, y); g.stroke(); }
+    } else join ? g.lineTo(x, y) : g.moveTo(x, y);
+    prev = [x, y, v];
+  });
+  if (!fade) g.stroke();
+  g.globalAlpha = 1;
+}
+function notation(g, w, h) {
+  data.notation.forEach(([swar, t0, t1, v, ok]) => {
+    const x = X(t0, w), y = Y(v, h), bw = Math.max(3, X(t1, w) - x - 1);
+    g.fillStyle = "rgba(11,11,11,.12)"; g.fillRect(x, y - 5, bw, 10);
+    g.strokeStyle = COL.ink; g.lineWidth = 1; g.setLineDash(ok ? [] : [2, 2]); g.strokeRect(x, y - 5, bw, 10); g.setLineDash([]);
+    if (bw > 12) { g.fillStyle = COL.ink; g.font = "600 11px ui-monospace, monospace"; g.textAlign = "center";
+                   g.textBaseline = "bottom"; g.fillText(swar, x + bw / 2, y - 6); }
+  });
+}
+function heat(g, s, w, h) {
+  const raw = Uint8Array.from(atob(s.data), c => c.charCodeAt(0)), n = raw.length / s.bins;
+  const c = document.createElement("canvas"); c.width = n; c.height = s.bins;
+  const q = c.getContext("2d"), im = q.createImageData(n, s.bins);
+  for (let t = 0; t < n; t++) for (let b = 0; b < s.bins; b++) {
+    const k = 4 * ((s.bins - 1 - b) * n + t);
+    im.data[k] = 244; im.data[k + 1] = 114; im.data[k + 2] = 48; im.data[k + 3] = Math.max(0, raw[t * s.bins + b] - HEAT_FLOOR) * 2;
+  }
+  q.putImageData(im, 0, 0);
+  const half = .5 / s.per_semitone, lo = rel(s.midi0) - half, hi = lo + s.bins / s.per_semitone;
+  g.imageSmoothingEnabled = true;
+  g.drawImage(c, X(0, w), Y(hi, h), X(n * s.hop, w) - X(0, w), Y(lo, h) - Y(hi, h));
+}
+function boxes(g, id, w, h) {
+  const m = model(id), bh = Math.max(4, Math.min(9, (h - PAD.t - PAD.b) / (range[1] - range[0]) * .8));
+  const order = m.notes.slice().sort((a, b) => (a[0] === m.lead_instrument) - (b[0] === m.lead_instrument));
+  order.forEach(([inst, t0, t1, midi, bends]) => {
+    if (hidden[id].has(inst)) return;
+    const x = X(t0, w), y = Y(rel(midi), h), bw = Math.max(2, X(t1, w) - x - 1), lead = inst === m.lead_instrument;
+    g.fillStyle = COL[group(inst)]; g.globalAlpha = lead ? .85 : .45; g.fillRect(x, y - bh / 2, bw, bh); g.globalAlpha = 1;
+    if (lead) { g.strokeStyle = COL.ink; g.lineWidth = 1; g.strokeRect(x, y - bh / 2, bw, bh); }
+    if (bends) { g.strokeStyle = COL.ink; g.lineWidth = 1; g.beginPath();
+                 bends.forEach((b, i) => { const px = x + (i + .5) / bends.length * bw, py = Y(rel(midi) + b, h); i ? g.lineTo(px, py) : g.moveTo(px, py); });
+                 g.stroke(); }
+  });
+  if (m.drums && !hidden[id].has("Drums")) {
+    g.fillStyle = "#8a8880"; m.drums.forEach(([t]) => g.fillRect(X(t, w), h - 8, 1.5, 7));
+  }
+}
+
+// ---------- what each lane says at time t
+function reading(id, t) {
+  if (id === "notation") return data.notation.filter(n => n[1] <= t && t < n[2]).map(n => n[0]).join(" ");
+  const tr = track(id); if (!tr) return "";
+  const m = tr.midi[Math.floor(t / tr.hop)];
+  if (m === null || m === undefined) return "";
+  const c = Math.round((rel(m) - Math.round(rel(m))) * 100);
+  return `${tok(rel(m))} ${c >= 0 ? "+" : "−"}${Math.abs(c)}c`;
+}
+function loop() {
+  if (sel && !drag && !au.paused && (au.currentTime >= sel[1] || au.currentTime < sel[0] - .3)) au.currentTime = sel[0];
+}
+au.addEventListener("timeupdate", loop);            // animation frames stop when the window is hidden
+au.addEventListener("ended", () => { if (sel) { au.currentTime = sel[0]; au.play(); } });
+function tick() {
+  loop();
+  const c = $("#lane-melodia canvas"), t = Math.min(au.currentTime, data.seconds);
+  const at = s => c.offsetLeft + X(s, c.clientWidth);
+  $("#cursor").style.transform = `translateX(${at(t)}px)`;
+  $("#sel").style.display = sel ? "block" : "none";
+  if (sel) { $("#sel").style.left = at(sel[0]) + "px"; $("#sel").style.width = at(sel[1]) - at(sel[0]) + "px"; }
+  LANES.forEach(L => { const e = $(`#lane-${L.id} .now`), s = reading(L.id, t); if (e.textContent !== s) e.textContent = s; });
+  $("#where").textContent = `${t.toFixed(1)} / ${data.seconds.toFixed(0)} s` + (sel ? ` · looping ${sel[0].toFixed(1)}–${sel[1].toFixed(1)} s` : "");
+  requestAnimationFrame(tick);
+}
+
+// ---------- mouse and keys
+const timeAt = e => { const r = $("#lane-melodia canvas").getBoundingClientRect();
+  return Math.max(0, Math.min(data.seconds, (e.clientX - r.left - PAD.l) / (r.width - PAD.l - PAD.r) * data.seconds)); };
+$("#rows").addEventListener("pointerdown", e => { if (e.target.tagName !== "CANVAS") return;
+  drag = { from: timeAt(e) }; e.target.setPointerCapture(e.pointerId); });
+$("#rows").addEventListener("pointermove", e => {
+  if (drag && Math.abs(timeAt(e) - drag.from) > .1) { drag.moved = true; sel = [Math.min(drag.from, timeAt(e)), Math.max(drag.from, timeAt(e))]; }
+  tip(e);
+});
+$("#rows").addEventListener("pointerup", e => {
+  if (!drag) return;
+  if (drag.moved) { au.currentTime = sel[0]; au.play().catch(() => {}); } else { sel = null; au.currentTime = timeAt(e); }
+  drag = null;
+});
+$("#rows").addEventListener("pointerleave", () => $("#tip").style.display = "none");
+function tip(e) {                                                 // names the note under the pointer
+  const box = $("#tip"), c = e.target; box.style.display = "none";
+  if (c.tagName !== "CANVAS") return;
+  const id = c.parentElement.id.slice(5), m = model(id), t = timeAt(e), h = LANES.find(L => L.id === id).h;
+  const v = range[1] - (e.clientY - c.getBoundingClientRect().top - PAD.t) / (h - PAD.t - PAD.b) * (range[1] - range[0]);
+  const hit = m && m.notes && m.notes.find(n => !hidden[id].has(n[0]) && n[1] <= t && t <= n[2] && Math.abs(rel(n[3]) - v) < .7);
+  box.textContent = hit ? `${hit[0]} · ${tok(rel(hit[3]))} · ${hit[1].toFixed(2)}–${hit[2].toFixed(2)} s` : `${t.toFixed(2)} s · ${tok(v)}`;
+  box.style.display = "block"; box.style.left = Math.min(e.clientX + 12, innerWidth - 220) + "px"; box.style.top = e.clientY + 14 + "px";
+}
+function setRate() { au.defaultPlaybackRate = au.playbackRate = rate; }
+au.addEventListener("loadedmetadata", setRate);
+const step = d => open(list[(list.findIndex(c => c.id === data.id) + d + list.length) % list.length].id);
+$("#play").onclick = () => au.paused ? au.play() : au.pause();
+$("#rate").onclick = () => { rate = rate === 1 ? .75 : rate === .75 ? .5 : 1; setRate(); $("#rate").innerHTML = `${rate}× <kbd>[</kbd>`; };
+$("#wide").onclick = () => { wide = !wide; $("#wide").innerHTML = `range: ${wide ? "everything" : "lead"} <kbd>w</kbd>`; setRange(); drawAll(); };
+addEventListener("hashchange", () => { const id = location.hash.slice(1); if (data && id !== data.id && list.some(c => c.id === id)) open(id); });
+addEventListener("resize", () => data && drawAll());
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || !data) return;
+  const act = { " ": () => $("#play").onclick(), "[": () => $("#rate").onclick(), w: () => $("#wide").onclick(),
+                Escape: () => sel = null, ArrowLeft: () => step(-1), ArrowRight: () => step(1) }[e.key];
+  if (act) { e.preventDefault(); act(); }
+});
+document.addEventListener("click", e => { const b = e.target.closest("button"); if (b) b.blur(); });
+boot();
+</script>
