@@ -2913,14 +2913,14 @@ files = [
 
 [[package]]
 name = "libmogra"
-version = "0.4.3"
+version = "0.5.0"
 description = "\"A Python Toolbox for Indian (Classical) Music\""
 optional = false
 python-versions = "<4.0,>=3.11"
 groups = ["main"]
 files = [
-    {file = "libmogra-0.4.3-py3-none-any.whl", hash = "sha256:efe5ba52906178181efb8df788d34dfaf2e00e01e55fdabf7cd3364e87e4aa1f"},
-    {file = "libmogra-0.4.3.tar.gz", hash = "sha256:beb759f74b0c2704b857d3e80a0872a93b1e15614ec91446a147b0246d78c596"},
+    {file = "libmogra-0.5.0-py3-none-any.whl", hash = "sha256:8b20340d6d842a353c1b827b7bbbc8ed0e659246e6fc9a3d24234e17ccef45ff"},
+    {file = "libmogra-0.5.0.tar.gz", hash = "sha256:6dac2e270b643391219f3208087754e1c905156b0f2852f54e02d36d99cc30ba"},
 ]
 
 [package.dependencies]
@@ -8649,4 +8649,4 @@ test = ["pytest (>=8.1,<9.0)", "pytest-rerunfailures (>=14.0,<15.0)"]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.11,<3.12"
-content-hash = "70b4830b5c1988f304f795299ad6606f384d1ee9cf3b5486b93b3831ae784c65"
+content-hash = "0261b0762ba27013ced2ff5af312b75956dfd7e3cec6d485000aaeff3c8884a9"

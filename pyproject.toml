@@ -50,7 +50,7 @@ scikit-learn = "^1.4.2"
 umap-learn = "^0.5.6"
 numpy = "^1.24.4"
 pyo = "^1.0.5"
-libmogra = "0.4.3"
+libmogra = "0.5.0"
 basic-pitch = {version = "^0.4.0", extras = ["onnx"], markers = "platform_system == 'Darwin'"}
 lightning = "^2.2.1"
 einops = "^0.8.0"
