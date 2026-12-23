@@ -2,7 +2,8 @@
 
     extract(name, path, t0, t1)   -> (frames, d) block of audio `path` from t0 to t1 s, cached
     track_block(f0_hz, conf, hop, n) -> a pitch track (e.g. Melodia's) as a block
-    BLOCKS                         the audio-based blocks: cqt, bp (Basic Pitch's three maps)
+    BLOCKS                         the audio-based blocks: cqt, bp (Basic Pitch's three maps),
+                                   ymt3 / ymt3plus (YourMT3+ / YMT3+ encoder states)
 
 A pitch track becomes a block by a bump at its pitch over the head's own pitch bins (so the head
 can read it positionally), plus its confidence and a voiced flag. Callers bring tracks they
@@ -43,7 +44,16 @@ def _bp(audio, sr):
     return np.concatenate([m["contour"], m["note"], m["onset"]], axis=1), 256 / sr
 
 
-BLOCKS = {"cqt": (16000, _cqt), "bp": (22050, _bp)}
+def _encoder(checkpoint):
+    def fn(audio, sr):
+        from .models.yourmt3 import adapter
+        h, hop = adapter.encoder_states(audio, checkpoint)
+        return h / (h.std() + 1e-6), hop            # encoder scales differ (YMT3+: std ~0.01)
+    return fn
+
+
+BLOCKS = {"cqt": (16000, _cqt), "bp": (22050, _bp),
+          "ymt3": (16000, _encoder("yourmt3")), "ymt3plus": (16000, _encoder("ymt3plus"))}
 
 
 def extract(name, path, t0, t1):

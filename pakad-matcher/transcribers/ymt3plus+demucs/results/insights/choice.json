@@ -1,0 +1,44 @@
+{
+ "directions": {
+  "choice": "learned + notation",
+  "detectors": "detectors_directions.json"
+ },
+ "nyas": {
+  "choice": "threshold heuristics",
+  "rules": {
+   "dir_ratio": 10.0,
+   "dir_min_count": 2,
+   "pause_min_s": 0.06,
+   "pause_rel": 1.0,
+   "pause_abs_s": 0.25,
+   "pace_window_s": 3.0,
+   "nyas_min_count": 2,
+   "nyas_min_share": 0.15
+  }
+ },
+ "heuristics": {
+  "dir_ratio": 10.0,
+  "dir_min_count": 2,
+  "pause_min_s": 0.06,
+  "pause_rel": 1.0,
+  "pause_abs_s": 0.25,
+  "pace_window_s": 3.0,
+  "nyas_min_count": 2,
+  "nyas_min_share": 0.15
+ },
+ "splits_manifest": "5a93826ee65c",
+ "cv": {
+  "threshold heuristics": {
+   "directions": 0.31975867269984914,
+   "nyas_f1": 0.17307692307692307
+  },
+  "learned": {
+   "directions": 0.3567957097368862,
+   "nyas_f1": 0.17142857142857143
+  },
+  "learned + notation": {
+   "directions": 0.3655522037874979,
+   "nyas_f1": 0.17142857142857143
+  }
+ }
+}

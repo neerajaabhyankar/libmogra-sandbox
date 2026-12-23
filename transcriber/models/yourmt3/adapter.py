@@ -38,13 +38,25 @@ def _worker(checkpoint):
     return _WORKERS[checkpoint]
 
 
-def raw_notes(audio, checkpoint=NAME):
-    """[(is_drum, program, onset, offset, pitch)] for everything the model hears."""
+def _ask(cmd, audio, checkpoint):
     w = _worker(checkpoint)
     x = np.ascontiguousarray(audio, np.float32)
-    w.stdin.write(len(x).to_bytes(8, "little") + x.tobytes())
+    w.stdin.write(cmd + len(x).to_bytes(8, "little") + x.tobytes())
     w.stdin.flush()
-    return json.loads(w.stdout.readline())
+    return w
+
+
+def raw_notes(audio, checkpoint=NAME):
+    """[(is_drum, program, onset, offset, pitch)] for everything the model hears."""
+    return json.loads(_ask(b"N", audio, checkpoint).stdout.readline())
+
+
+def encoder_states(audio, checkpoint=NAME):
+    """(frames, dims) encoder last hidden states and their hop in s -- the 'inner layer' block."""
+    w = _ask(b"E", audio, checkpoint)
+    head = json.loads(w.stdout.readline())
+    n = int(np.prod(head["shape"]))
+    return np.frombuffer(w.stdout.read(4 * n), np.float32).reshape(head["shape"]), head["hop_s"]
 
 
 def lead(raw):

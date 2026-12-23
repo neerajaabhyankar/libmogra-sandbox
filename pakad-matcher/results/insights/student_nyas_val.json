@@ -1,0 +1,20 @@
+{
+ "learned (Melodia cues)": {
+  "f1": 0.4090909090909091,
+  "detect_precision": 0.603448275862069,
+  "detect_recall": 0.47297297297297297,
+  "swar_right": 0.7714285714285715,
+  "set_f1": 0.34615384615384615,
+  "events": 58,
+  "marked": 74
+ },
+ "learned + student silence": {
+  "f1": 0.38271604938271603,
+  "detect_precision": 0.5,
+  "detect_recall": 0.5945945945945946,
+  "swar_right": 0.7045454545454546,
+  "set_f1": 0.4482758620689655,
+  "events": 88,
+  "marked": 74
+ }
+}

@@ -1,0 +1,102 @@
+{
+ "melodia (no head)": {
+  "pitch_acc": 0.7036569703251392,
+  "pitch_class_acc": 0.7950248980419549,
+  "voicing_recall": 0.9419008134111444,
+  "false_voicing": 0.3937773847328858,
+  "note_frames": 88762,
+  "silent_frames": 24877
+ },
+ "basic_pitch (no head)": {
+  "pitch_acc": 0.5537279466438341,
+  "pitch_class_acc": 0.619150086748834,
+  "voicing_recall": 0.7558639958540817,
+  "false_voicing": 0.6822366040921333,
+  "note_frames": 88762,
+  "silent_frames": 24877
+ },
+ "head on stop:melodia": {
+  "pitch_acc": 0.6261575899596674,
+  "pitch_class_acc": 0.7271805502354611,
+  "voicing_recall": 0.9008697415560712,
+  "false_voicing": 0.39293323149897497,
+  "note_frames": 88762,
+  "silent_frames": 24877,
+  "steps_chosen": [
+   200,
+   800,
+   100,
+   400
+  ]
+ },
+ "head on res:stop:melodia": {
+  "pitch_acc": 0.678578671052928,
+  "pitch_class_acc": 0.7656654874833825,
+  "voicing_recall": 0.9224330231405331,
+  "false_voicing": 0.40250030148329785,
+  "note_frames": 88762,
+  "silent_frames": 24877,
+  "steps_chosen": [
+   100,
+   100,
+   100,
+   50
+  ]
+ },
+ "head on res:stop:aug:melodia": {
+  "pitch_acc": 0.6792321038282148,
+  "pitch_class_acc": 0.7727067889412136,
+  "voicing_recall": 0.9422500619634528,
+  "false_voicing": 0.40475137677372675,
+  "note_frames": 88762,
+  "silent_frames": 24877,
+  "steps_chosen": [
+   100,
+   200,
+   50,
+   800
+  ]
+ },
+ "head on res:stop:melodia+cqt": {
+  "pitch_acc": 0.6951060138347491,
+  "pitch_class_acc": 0.7827561343818301,
+  "voicing_recall": 0.9317162749825376,
+  "false_voicing": 0.392611649314628,
+  "note_frames": 88762,
+  "silent_frames": 24877,
+  "steps_chosen": [
+   50,
+   50,
+   100,
+   50
+  ]
+ },
+ "head on res:stop:aug:melodia+cqt": {
+  "pitch_acc": 0.6941145985894865,
+  "pitch_class_acc": 0.788006128748789,
+  "voicing_recall": 0.9403686262139204,
+  "false_voicing": 0.4261365920328014,
+  "note_frames": 88762,
+  "silent_frames": 24877,
+  "steps_chosen": [
+   100,
+   800,
+   100,
+   50
+  ]
+ },
+ "head on res:stop:melodia+ymt3": {
+  "pitch_acc": 0.6800094635091594,
+  "pitch_class_acc": 0.7670174173632861,
+  "voicing_recall": 0.9205177891440031,
+  "false_voicing": 0.3840093258833461,
+  "note_frames": 88762,
+  "silent_frames": 24877,
+  "steps_chosen": [
+   50,
+   50,
+   50,
+   50
+  ]
+ }
+}

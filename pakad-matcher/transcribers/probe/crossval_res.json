@@ -1,0 +1,58 @@
+{
+ "melodia (no head)": {
+  "pitch_acc": 0.7036569703251392,
+  "pitch_class_acc": 0.7950248980419549,
+  "voicing_recall": 0.9419008134111444,
+  "false_voicing": 0.3937773847328858,
+  "note_frames": 88762,
+  "silent_frames": 24877
+ },
+ "basic_pitch (no head)": {
+  "pitch_acc": 0.5537279466438341,
+  "pitch_class_acc": 0.619150086748834,
+  "voicing_recall": 0.7558639958540817,
+  "false_voicing": 0.6822366040921333,
+  "note_frames": 88762,
+  "silent_frames": 24877
+ },
+ "head on res:melodia": {
+  "pitch_acc": 0.5828169712264257,
+  "pitch_class_acc": 0.6610711791081769,
+  "voicing_recall": 0.8512877132106081,
+  "false_voicing": 0.38445150138682316,
+  "note_frames": 88762,
+  "silent_frames": 24877
+ },
+ "head on res:melodia+cqt": {
+  "pitch_acc": 0.6140352853698655,
+  "pitch_class_acc": 0.697122642572272,
+  "voicing_recall": 0.9016245690723508,
+  "false_voicing": 0.414358644531093,
+  "note_frames": 88762,
+  "silent_frames": 24877
+ },
+ "head on res:melodia+ymt3": {
+  "pitch_acc": 0.6005497848178275,
+  "pitch_class_acc": 0.6799306009328316,
+  "voicing_recall": 0.8817737320024335,
+  "false_voicing": 0.41013787836153875,
+  "note_frames": 88762,
+  "silent_frames": 24877
+ },
+ "head on res:melodia+ymt3plus": {
+  "pitch_acc": 0.5740406930893851,
+  "pitch_class_acc": 0.625830873572024,
+  "voicing_recall": 0.8415538180753025,
+  "false_voicing": 0.3830445793303051,
+  "note_frames": 88762,
+  "silent_frames": 24877
+ },
+ "head on res:melodia+cqt+bp": {
+  "pitch_acc": 0.6117933349856921,
+  "pitch_class_acc": 0.6899123498794529,
+  "voicing_recall": 0.8891530159302404,
+  "false_voicing": 0.38597901676247137,
+  "note_frames": 88762,
+  "silent_frames": 24877
+ }
+}

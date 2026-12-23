@@ -109,6 +109,13 @@ compared with Melodia; only the final pick is scored on test, once.
   - `yourmt3`: worst so far -- misread 0.701, phrase 0.546, directions 0.455, nyas 0.255. Its
     one-pitch-per-note, semitone-grid output loses what the reader and matcher rely on.
   - `ymt3plus` (MT3 stand-in): worse still -- misread 0.776, phrase 0.498, directions 0.396, nyas 0.100.
+  - `yourmt3+demucs` 0.674 / 0.572 / 0.480 / 0.195; `ymt3plus+demucs` 0.663 / 0.574 / 0.366 / 0.173.
+    Separation helps both note models read (misread down), never enough to approach Melodia.
+  - Adaptation (probes, residual head, self-training on Melodia): `../transcriber/plan.md`. Nothing
+    beats Melodia's pitch; I8 (`insights/student_nyas.py`): the self-trained student's silence score
+    as a nyas cue lowers F1 0.409 → 0.383 (leave-one-clip-out, train+val only).
+  - ✅ Queue done 2026-10-07: **no off-the-shelf source beats Melodia on any number.** Next: adapt
+    (../transcriber/plan.md § Adaptation).
 
 ## Data and representation
 
