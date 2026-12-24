@@ -7,31 +7,37 @@ octave would cost more hits than it buys — but kept alongside as `octave` arra
 later method wants them.
 """
 
-import re
+import json
 from functools import lru_cache
+from pathlib import Path
 
 from libmogra.datatypes import Swar, SAPTAK_MARKS
 from libmogra.raagfinder.parse import RAAG_DB
 
-# The dataset's CamelCase folder names -> RAAG_DB keys. Fuzzy matching gets 48/50 right;
-# these two it gets wrong or ambiguous, so they are pinned.
-FOLDER_OVERRIDES = {
-    "Sarang": "sarang (brindavani sarang)",
-    "KaushikDhwani": "kaushik dhwani (bhinn shadj)",
-}
+HERE = Path(__file__).resolve().parent
+
+# The dataset's CamelCase folder names (= the models' labels) -> RAAG_DB keys. Read, never
+# matched: the labels are frozen while libmogra's keys are not, and after the 0.5.0 rename
+# fuzzy matching quietly turned MaruBihag into Bihag. Same file as mogra-app's
+# tools/model_raag_keys.json; keep the two in step.
+MODEL_RAAG_KEYS = json.loads((HERE / "model_raag_keys.json").read_text())
+
+# The raags n-gram document frequencies are counted over: the 116 in libmogra 0.4.3, which
+# existing scores were computed with. 0.5.0 has 197, and counting them all would shift every IDF.
+IDF_RAAG_KEYS = json.loads((HERE / "idf_raag_keys.json").read_text())
+
+_missing = sorted({*MODEL_RAAG_KEYS.values(), *IDF_RAAG_KEYS} - set(RAAG_DB))
+if _missing:
+    raise KeyError(f"not in the installed libmogra: {_missing}. Update the keys in "
+                   "utils/model_raag_keys.json and utils/idf_raag_keys.json")
 
 SWAR_NAMES = [s.name for s in sorted(Swar, key=lambda s: s.value)]
 
 
 def folder_to_db_key(folder):
-    if folder in FOLDER_OVERRIDES:
-        return FOLDER_OVERRIDES[folder]
-    spaced = re.sub(r"(?<!^)(?=[A-Z])", " ", folder).lower()
-    if spaced in RAAG_DB:
-        return spaced
-    import rapidfuzz
-
-    return rapidfuzz.process.extractOne(spaced, [k for k in RAAG_DB if k not in ("all", "none")])[0]
+    if folder not in MODEL_RAAG_KEYS:
+        raise KeyError(f"no libmogra key for {folder!r}; add it to utils/model_raag_keys.json")
+    return MODEL_RAAG_KEYS[folder]
 
 
 def parse_swar(token):
@@ -78,7 +84,7 @@ class Raag:
     def __init__(self, key):
         self.key = key
         e = RAAG_DB[key]
-        self.name = e.get("name", key)
+        self.name = e.get("display_name") or key
         self.thaat = e.get("thaat")
         self.aaroha, self.aaroha_oct = parse_phrase(e.get("aaroha", []))
         self.avaroha, self.avaroha_oct = parse_phrase(e.get("avaroha", []))
@@ -111,9 +117,9 @@ class Raag:
 
 
 @lru_cache(maxsize=1)
-def all_raags():
-    """Every DB entry, keyed by DB key. Used for IDF statistics over the whole database."""
-    return {k: Raag(k) for k in RAAG_DB if k not in ("all", "none")}
+def idf_raags():
+    """The pinned reference raags for IDF statistics, keyed by DB key; see IDF_RAAG_KEYS."""
+    return {k: Raag(k) for k in IDF_RAAG_KEYS}
 
 
 @lru_cache(maxsize=1)
@@ -146,12 +152,12 @@ def _raags(names):
 
 @lru_cache(maxsize=8)
 def ngram_document_frequency(n_min=2, n_max=4, corpus="all"):
-    """How many DB raags contain each swar n-gram, over mukhyanga + aaroha + avaroha.
+    """How many reference raags contain each swar n-gram, over mukhyanga + aaroha + avaroha.
 
     This is the IDF backbone: `M P` sits in half the database and should count for almost
     nothing, while `,d ,n S g m` is Malkauns and nothing else.
     """
-    raags = all_raags() if corpus == "all" else dataset_raags()
+    raags = idf_raags() if corpus == "all" else dataset_raags()
     df = {}
     for r in raags.values():
         seen = set()
@@ -167,7 +173,7 @@ def ngram_document_frequency(n_min=2, n_max=4, corpus="all"):
 
 if __name__ == "__main__":
     ds = dataset_raags()
-    print(f"{len(ds)} dataset raags, {len(all_raags())} DB raags")
+    print(f"{len(ds)} dataset raags, {len(idf_raags())} IDF raags")
     for folder, r in list(ds.items())[:5]:
         print(f"  {folder:16s} {r.key:30s} {r.phrase_strings}")
     df, n = ngram_document_frequency()
