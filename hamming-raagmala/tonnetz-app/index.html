@@ -14,7 +14,7 @@
   h1 { font-size: 20px; margin: 0; }
   p { margin: 4px 0; }
   .soft { color: var(--soft); font-size: 13px; }
-  svg { width: 100%; flex: 1; min-height: 0; max-height: calc(100vh - 150px); }
+  svg { width: 100%; flex: 1; min-height: 0; max-height: calc(100vh - 290px); }
   aside { background: var(--panel); border-left: 1px solid var(--line); padding: 24px 20px;
           height: 100vh; position: sticky; top: 0; overflow-y: auto; }
 
@@ -43,6 +43,10 @@
   .raag { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
   .raag[tabindex]:hover, .raag:focus-visible { border-color: var(--ink); outline: none; }
   .raag strong { font-size: 17px; }
+  #neighbours { min-height: 130px; }   /* room for the longest list, so nothing jumps on hover */
+  #neighbours h3 { margin-top: 12px; }
+  #neighbours div { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 2px 20px; }
+  #neighbours b { display: inline-block; width: 52px; }
 
   @media (max-width: 850px) {
     body { grid-template-columns: minmax(0, 1fr); }
@@ -56,6 +60,7 @@
   <h1>Audav raags on the tonnetz</h1>
   <p class="soft">Click notes to select or deselect them. m = shuddha, M = teevra.</p>
   <svg id="net" viewBox="-500 -290 960 600" role="group" aria-label="Tonnetz"></svg>
+  <section id="neighbours"></section>
   <p class="soft">Selected notes are green near equal temperament, shifting to red when flatter and blue when sharper.
     The shrutis are libmogra's hypotheses, not settled fact.</p>
 </main>
@@ -133,6 +138,27 @@ function hint(ids) {
   for (const [key, el] of els) el.classList.toggle("hint", !!ids && ids.has(key));
 }
 
+// raags one swapped note away, by note set only (shrutis ignored); raags sharing a set go together
+function neighbours(r) {
+  const bySwap = new Map();
+  for (const other of raags) {
+    const out = r.swars.filter(s => !other.swars.includes(s));
+    if (out.length !== 1) continue;
+    const swap = `${out[0]} → ${other.swars.find(s => !r.swars.includes(s))}`;
+    bySwap.set(swap, [...(bySwap.get(swap) || []), other.name]);
+  }
+  const rank = ([swap]) => swarOrder.indexOf(swap[0]) * 12 + swarOrder.indexOf(swap.at(-1));
+  return [...bySwap].sort((a, b) => rank(a) - rank(b));
+}
+
+function showNeighbours(r) {
+  document.getElementById("neighbours").replaceChildren(...(r
+    ? [html("h3", {}, `One note away from ${r.name}`),
+       html("div", {}, ...neighbours(r).map(([swap, names]) =>
+         html("span", {}, html("b", {}, swap), names.join(", "))))]
+    : [html("p", { className: "soft" }, "Hover over a suggested raag to see the raags one note away from it.")]));
+}
+
 function raagCard(r, showDiff) {
   const card = html("div", { className: "raag" }, html("strong", {}, r.name));
   if (showDiff) {
@@ -147,11 +173,10 @@ function raagCard(r, showDiff) {
     }
   }
   card.append(html("p", { className: "soft" }, r.aaroha), html("p", { className: "soft" }, r.avaroha));
-  if (r.ids) {   // ring this raag's shrutis on the tonnetz
-    card.tabIndex = 0;
-    card.onmouseenter = card.onfocus = () => hint(r.ids);
-    card.onmouseleave = card.onblur = () => hint(null);
-  }
+  // ring this raag's shrutis on the tonnetz (if known), and list its neighbours
+  card.tabIndex = 0;
+  card.onmouseenter = card.onfocus = () => { hint(r.ids); showNeighbours(r); };
+  card.onmouseleave = card.onblur = () => { hint(null); showNeighbours(null); };
   return card;
 }
 
@@ -162,6 +187,7 @@ function section(title, list, showDiff = false) {
 
 function render() {
   hint(null);
+  showNeighbours(null);
   for (const [key, el] of els) {
     el.classList.toggle("on", picked.has(key));
     el.setAttribute("aria-checked", picked.has(key));

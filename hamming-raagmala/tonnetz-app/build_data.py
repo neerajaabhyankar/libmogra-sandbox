@@ -1,6 +1,7 @@
 """
 Refresh the data embedded in index.html, from libmogra's raag db + hypothesized
 shrutis. Only the `const DATA = ...` line is replaced; the rest is edited by hand.
+Also writes ../all_the_odavs_lm5.csv, in the format parse_csv.py reads.
 
     poetry run python tonnetz-app/build_data.py
 
@@ -17,6 +18,7 @@ from libmogra.raagdb import RAAG_DB
 from libmogra.tonnetz import GT_NODES, Tonnetz
 
 PAGE = Path(__file__).parent / "index.html"
+CSV = Path(__file__).parent.parent / "all_the_odavs_lm5.csv"
 SWARS = [s.name for s in Swar]
 
 
@@ -70,3 +72,14 @@ print(
     f"{PAGE.name}: {len(raags)} audav raags, "
     f"{sum(r['shrutis'] is not None for r in raags)} with hypothesized shrutis"
 )
+
+# one row per note set: 12 swar columns, upper S, raag name(s)
+by_set = {}
+for r in raags:
+    by_set.setdefault(tuple(r["swars"]), []).append(r["name"].lower())
+rows = [
+    [s if s in swars else "" for s in SWARS] + ["S", " / ".join(names), ""]
+    for swars, names in sorted(by_set.items(), key=lambda kv: [SWARS.index(s) for s in kv[0]])
+]
+CSV.write_text("".join(",".join(row) + "\n" for row in rows))
+print(f"{CSV.name}: {len(rows)} note sets")
